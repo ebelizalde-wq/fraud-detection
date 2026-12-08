@@ -33,3 +33,32 @@ def test_unknown_account_raises_error():
 def test_duplicate_account_raises_error():
     with pytest.raises(pd.errors.MergeError):
         build_model_frame(make_transactions([1]), make_accounts([1, 1]))
+
+
+def test_join_keeps_every_transaction_and_adds_account_fields():
+    transactions = make_transactions([2, 1, 2])
+    df = build_model_frame(transactions, make_accounts([1, 2]))
+    assert df["transaction_id"].tolist() == transactions["transaction_id"].tolist()
+    assert df["prior_chargebacks"].notna().all()
+
+
+@pytest.mark.parametrize(
+    "amount_usd, expected",
+    [(999.99, 0), (1000, 1), (2500, 1)],
+)
+def test_is_large_amount_flag(amount_usd, expected):
+    transactions = make_transactions([1])
+    transactions["amount_usd"] = [amount_usd]
+    df = build_model_frame(transactions, make_accounts([1]))
+    assert df.loc[0, "is_large_amount"] == expected
+
+
+@pytest.mark.parametrize(
+    "failed_logins_24h, expected",
+    [(0, "none"), (1, "low"), (2, "low"), (3, "high"), (100, "high")],
+)
+def test_login_pressure_bands(failed_logins_24h, expected):
+    transactions = make_transactions([1])
+    transactions["failed_logins_24h"] = [failed_logins_24h]
+    df = build_model_frame(transactions, make_accounts([1]))
+    assert df.loc[0, "login_pressure"] == expected

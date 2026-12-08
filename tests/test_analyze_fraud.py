@@ -36,3 +36,28 @@ def test_label_with_no_fraud_shows_zero_loss():
     summary = summarize_results(scored, chargebacks).set_index("risk_label")
 
     assert summary.loc["low", "fraud_loss_usd"] == 0
+
+
+def test_chargeback_rate_is_chargebacks_over_transactions():
+    scored = pd.DataFrame(
+        {
+            "transaction_id": [1, 2, 3, 4],
+            "risk_label": ["high", "high", "high", "high"],
+            "amount_usd": [10.0, 10.0, 10.0, 10.0],
+        }
+    )
+    chargebacks = pd.DataFrame({"transaction_id": [1], "loss_amount_usd": [10.0]})
+
+    summary = summarize_results(scored, chargebacks).set_index("risk_label")
+
+    assert summary.loc["high", "chargeback_rate"] == 0.25
+
+
+def test_chargeback_for_unscored_transaction_is_ignored():
+    scored = pd.DataFrame({"transaction_id": [1], "risk_label": ["low"], "amount_usd": [10.0]})
+    chargebacks = pd.DataFrame({"transaction_id": [1, 999], "loss_amount_usd": [10.0, 5000.0]})
+
+    summary = summarize_results(scored, chargebacks).set_index("risk_label")
+
+    assert summary.loc["low", "fraud_loss_usd"] == 10.0
+    assert len(summary) == 1
